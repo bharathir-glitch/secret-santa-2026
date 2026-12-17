@@ -90,7 +90,7 @@ button,input{font:inherit}
 
     <div class="gcard hide" id="gOpen">
       <p class="hello">Ho ho ho, <b id="gHello"></b>! 🎉</p>
-      <h3>Your gift is wrapped and waiting…</h3>
+      <h3>Opening your gift… 🎁</h3>
       <button class="gbtn red" id="gOpenBtn" type="button">OPEN YOUR GIFT 🎁</button>
       <button class="link" id="gNotMe" type="button">Not you? Enter a different code</button>
     </div>
@@ -120,13 +120,13 @@ async function unlock(code, hex) {
 const blob = () => { const h = location.hash.slice(1).toLowerCase(); return /^[0-9a-f]{50,800}$/.test(h) ? h : ''; };
 
 const gIn = $('gInput'), cells = Array.from(document.querySelectorAll('.c6 span'));
-let found = null, tries = 0, wait = 0;
+let found = null, tries = 0, wait = 0, checking = false;
 function paint() {
   const v = gIn.value;
   cells.forEach((c, i) => { c.textContent = v[i] || ''; c.classList.toggle('f', !!v[i]); c.classList.toggle('a', document.activeElement === gIn && i === v.length && v.length < 6); });
   $('gUnlock').disabled = v.length !== 6 || Date.now() < wait;
 }
-gIn.addEventListener('input', () => { gIn.value = gIn.value.replace(/\D/g, '').slice(0, 6); $('gMsg').textContent = ''; $('cells').classList.remove('err'); paint(); });
+gIn.addEventListener('input', () => { gIn.value = gIn.value.replace(/\D/g, '').slice(0, 6); $('gMsg').textContent = ''; $('cells').classList.remove('err'); paint(); if (gIn.value.length === 6 && !checking) $('gForm').requestSubmit(); });
 gIn.addEventListener('focus', paint); gIn.addEventListener('blur', paint);
 function step(id) { ['gCode', 'gOpen', 'gReveal'].forEach(s => $(s).classList.toggle('hide', s !== id)); }
 function gFail(t) { $('gMsg').textContent = t; const c = $('cells'); c.classList.remove('err'); void c.offsetWidth; c.classList.add('err'); if (navigator.vibrate) navigator.vibrate([60, 40, 60]); }
@@ -141,22 +141,25 @@ addEventListener('hashchange', () => { resetGift(); checkLink(); });
 
 $('gForm').addEventListener('submit', async ev => {
   ev.preventDefault();
-  if (Date.now() < wait) return;
+  if (Date.now() < wait || checking || gIn.value.length !== 6) return;
+  checking = true;
   const btn = $('gUnlock'); btn.disabled = true; btn.textContent = '🔓 Checking…';
   try {
     found = await unlock(gIn.value, blob());
     tries = 0; gIn.blur(); $('gHello').textContent = found.g;
     $('gbox').className = 'gbox shake'; step('gOpen');
+    setTimeout(() => $('gOpenBtn').click(), 1100);
   } catch (e) {
     tries++;
     if (tries >= 5) { wait = Date.now() + 30000 * (tries - 4); setTimeout(paint, wait - Date.now() + 50); gFail("Oops! That's not the right code. Please wait a little and try again."); }
     else gFail("Oops! That's not the right code. Please try again.");
-  } finally { btn.textContent = '🔓 Unlock My Gift'; paint(); }
+    gIn.select();
+  } finally { checking = false; btn.textContent = '🔓 Unlock My Gift'; paint(); }
 });
 $('gNotMe').addEventListener('click', resetGift);
 $('gDone').addEventListener('click', () => { const n = $('gName'); const hid = n.dataset.h === '1'; n.style.filter = hid ? '' : 'blur(14px)'; n.dataset.h = hid ? '0' : '1'; $('gDone').textContent = hid ? '🙈 Hide name' : '👀 Show name'; });
 $('gOpenBtn').addEventListener('click', () => {
-  if (!found) return;
+  if (!found || $('stage').classList.contains('opened')) return;
   jingle(); if (navigator.vibrate) navigator.vibrate([30, 60, 120]);
   $('gbox').className = 'gbox open'; $('stage').classList.add('opened');
   setTimeout(() => {
